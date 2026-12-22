@@ -243,72 +243,128 @@ if menu == "Analysis":
         st.info("Abhi koi data nahi hai")
         st.stop()
 
-    colors = ["#0F4C55", "#C8963E", "#5BA89A"]
-
-    def show(title, fig):
-        fig.update_layout(height=360, margin=dict(l=10, r=10, t=20, b=10),
-                          paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                          font=dict(family="Manrope, sans-serif", color="#142B30"))
-        fig.update_xaxes(gridcolor="#E3ECEA")
-        fig.update_yaxes(gridcolor="#E3ECEA")
-        with st.container(border=True):
-            st.subheader(title)
-            st.plotly_chart(fig, use_container_width=True, theme=None)
-
-    revenue = active["total_amount"].sum()
-    k1, k2, k3 = st.columns(3)
-    k1.metric("Total Revenue", f"₹{revenue:,}")
-    k2.metric("Average Booking", f"₹{active['total_amount'].mean():,.0f}")
-    k3.metric("Top Destination", active.groupby("destination")["total_amount"].sum().idxmax())
-
-    left, right = st.columns(2)
-    with left:
-        type_data = active.groupby("room_type", as_index=False)["total_amount"].sum()
-        show("Revenue by Room Type", px.pie(type_data, names="room_type", values="total_amount",
-                                            hole=0.65, color_discrete_sequence=colors))
-    with right:
-        dest_data = active["destination"].value_counts().rename_axis("destination").reset_index(name="count")
-        show("Bookings by Destination", px.bar(dest_data, x="destination", y="count", text="count",
-                                               color_discrete_sequence=colors))
-
-    rev_data = active.groupby("destination", as_index=False)["total_amount"].sum()
-    show("Revenue by Destination", px.bar(rev_data, x="destination", y="total_amount",
-                                          color_discrete_sequence=colors))
-
-    daily = active.groupby("check_in", as_index=False)["total_amount"].sum()
-    show("Revenue by Check-in Date", px.area(daily, x="check_in", y="total_amount", markers=True,
-                                             color_discrete_sequence=colors))
-
-    timeline = active.assign(
-        room=active["destination"] + " - " + active["room_no"].astype(str),
+    data = active.assign(
+        total_amount=pd.to_numeric(active["total_amount"]),
         start=pd.to_datetime(active["check_in"]),
-        end=pd.to_datetime(active["check_out"])
+        end=pd.to_datetime(active["check_out"]),
     )
-    fig = px.timeline(timeline, x_start="start", x_end="end", y="room", color="room_type",
-                      hover_data=["customer_name"], color_discrete_sequence=colors)
-    fig.update_yaxes(categoryorder="category descending")
-    show("Room Booking Timeline", fig)
 
-    days = [date.today() + timedelta(days=i) for i in range(14)]
-    labels = [d.strftime("%d %b") for d in days]
-    booked = [occupied_count(df, d) for d in days]
-    occupancy = [b / total_rooms * 100 for b in booked]
-
-    fig = px.bar(x=labels, y=occupancy, text=[f"{v:.0f}%" for v in occupancy],
-                 color_discrete_sequence=colors)
-    fig.update_traces(
-        textposition="outside", cliponaxis=False,
-        customdata=booked,
-        hovertemplate=f"%{{x}}<br>Rooms: %{{customdata}}/{total_rooms}<br>Occupancy: %{{y:.1f}}%<extra></extra>"
-    )
+    # Har destination ka apna fixed colour, saare graphs mein same
+    dest_colors = {
+        "Manali": "#2563EB", "Shimla": "#7C3AED", "Goa": "#F97316",
+        "Rishikesh": "#16A34A", "Jaipur": "#DB2777", "Udaipur": "#0891B2",
+    }
+    type_colors = {"Standard": "#0F4C55", "Deluxe": "#C8963E", "Suite": "#B4442F"}
 
     axis_style = dict(showline=True, linewidth=2, linecolor="#142B30",
                       ticks="outside", tickcolor="#142B30",
                       tickfont=dict(size=13, color="#142B30"),
-                      title_font=dict(size=15, color="#142B30"),
-                      automargin=True)
-    fig.update_xaxes(title_text="Date", type="category", tickangle=-45, **axis_style)
+                      title_font=dict(size=16, color="#142B30"),
+                      title_standoff=18, gridcolor="#E3ECEA",
+                      zeroline=False, automargin=True)
 
-    top = min(100, max(10, max(occupancy) * 1.25))
-    fig.update_yaxes(title_text="Occupancy (%)", range=[0, top], ticksuffix="%", **axis_style)
-    show("Next 14 Days Occupancy", fig)
+    def show(title, fig, x_title=None, y_title=None, height=460):
+        # Fixed margins taaki axis ke naam kabhi na katein
+        fig.update_layout(
+            height=height, margin=dict(l=90, r=30, t=60, b=110),
+            paper_bgcolor="#FFFFFF", plot_bgcolor="#FFFFFF",
+            font=dict(family="Manrope, sans-serif", size=13, color="#142B30"),
+            legend=dict(orientation="h", y=1.02, yanchor="bottom", title_text=""),
+            hoverlabel=dict(bgcolor="#142B30", font=dict(color="#FFFFFF", size=13)),
+            bargap=0.35)
+        if x_title:
+            fig.update_xaxes(title_text=f"<b>{x_title}</b>", **axis_style)
+        if y_title:
+            fig.update_yaxes(title_text=f"<b>{y_title}</b>", **axis_style)
+        # Rounded bars (Plotly 5.19+ mein chalta hai)
+        try:
+            fig.update_layout(barcornerradius=8)
+        except ValueError:
+            pass
+        with st.container(border=True):
+            st.subheader(title)
+            st.plotly_chart(fig, use_container_width=True, theme=None,
+                            config={"displayModeBar": False})
+
+    revenue = data["total_amount"].sum()
+    dest_data = data.groupby("destination", as_index=False).agg(
+        count=("booking_id", "count"), revenue=("total_amount", "sum"))
+
+    k1, k2, k3 = st.columns(3)
+    k1.metric("Total Revenue", f"₹{revenue:,.0f}")
+    k2.metric("Average Booking", f"₹{data['total_amount'].mean():,.0f}")
+    k3.metric("Top Destination", dest_data.loc[dest_data["revenue"].idxmax(), "destination"])
+
+    left, right = st.columns(2)
+    with left:
+        type_data = data.groupby("room_type", as_index=False)["total_amount"].sum()
+        fig = px.pie(type_data, names="room_type", values="total_amount", hole=0.62,
+                     color="room_type", color_discrete_map=type_colors)
+        fig.update_traces(textinfo="percent", textfont=dict(size=14, color="#FFFFFF"),
+                          marker=dict(line=dict(color="#FFFFFF", width=3)),
+                          hovertemplate="%{label}<br>₹%{value:,.0f}<extra></extra>")
+        fig.add_annotation(text=f"Total<br><b>₹{revenue:,.0f}</b>", x=0.5, y=0.5,
+                           showarrow=False, font=dict(size=16))
+        show("Revenue by Room Type", fig)
+    with right:
+        fig = px.bar(dest_data, x="destination", y="count", text="count",
+                     color="destination", color_discrete_map=dest_colors)
+        fig.update_traces(textposition="outside", cliponaxis=False,
+                          hovertemplate="%{x}<br>Bookings: %{y}<extra></extra>")
+        top = dest_data["count"].max()
+        fig.update_yaxes(range=[0, top * 1.2], dtick=1 if top <= 10 else None)
+        fig.update_layout(showlegend=False)
+        show("Bookings by Destination", fig, "Destination", "Number of Bookings")
+
+    ranked = dest_data.sort_values("revenue", ascending=False)
+    fig = px.bar(ranked, x="destination", y="revenue", text="revenue",
+                 color="destination", color_discrete_map=dest_colors)
+    fig.update_traces(texttemplate="<b>₹%{y:,.0f}</b>", textposition="outside",
+                      cliponaxis=False,
+                      hovertemplate="%{x}<br>₹%{y:,.0f}<extra></extra>")
+    fig.update_yaxes(range=[0, ranked["revenue"].max() * 1.2],
+                     tickprefix="₹", tickformat=",.0f")
+    fig.update_layout(showlegend=False)
+    show("Revenue by Destination", fig, "Destination", "Revenue (₹)")
+
+    daily = data.groupby(["start", "destination"], as_index=False)["total_amount"].sum()
+    daily = daily.sort_values("start")
+    daily["date"] = daily["start"].dt.strftime("%d %b %Y")
+    fig = px.bar(daily, x="date", y="total_amount", color="destination",
+                 color_discrete_map=dest_colors)
+    fig.update_traces(hovertemplate="%{x}<br>₹%{y:,.0f}")
+    fig.update_xaxes(type="category", categoryorder="array",
+                     categoryarray=daily["date"].unique(), tickangle=-45)
+    fig.update_yaxes(tickprefix="₹", tickformat=",.0f", rangemode="tozero")
+    show("Revenue by Check-in Date", fig, "Check-in Date", "Revenue (₹)")
+
+    timeline = data.assign(room=data["destination"] + " - " + data["room_no"].astype(str))
+    fig = px.timeline(timeline, x_start="start", x_end="end", y="room", color="destination",
+                      hover_data=["customer_name", "room_type"],
+                      color_discrete_map=dest_colors)
+    fig.update_yaxes(categoryorder="category descending")
+    span = (timeline["end"].max() - timeline["start"].min()).days
+    fig.update_xaxes(tickformat="%d %b", tickangle=-45, showgrid=True,
+                     dtick=86400000 if span <= 15 else None)
+    show("Room Booking Timeline", fig, "Date", "Room",
+         height=max(460, 34 * timeline["room"].nunique() + 200))
+
+    days = [date.today() + timedelta(days=i) for i in range(14)]
+    labels = [d.strftime("%d %b") for d in days]
+    occ = pd.DataFrame([
+        {"date": d.strftime("%d %b"), "destination": name,
+         "rooms": len(booked_rooms(df, name, d, d + timedelta(days=1)))}
+        for d in days for name in destinations
+    ])
+    occ["occupancy"] = occ["rooms"] / total_rooms * 100
+    totals = occ.groupby("date")["occupancy"].sum().reindex(labels)
+
+    fig = px.bar(occ, x="date", y="occupancy", color="destination",
+                 color_discrete_map=dest_colors, hover_data={"rooms": True, "occupancy": ":.1f"})
+    for label, value in totals.items():
+        fig.add_annotation(x=label, y=value, text=f"<b>{value:.0f}%</b>",
+                           showarrow=False, yshift=12)
+    fig.update_xaxes(type="category", categoryorder="array", categoryarray=labels, tickangle=-45)
+    top = min(105, max(10, totals.max() * 1.25))
+    fig.update_yaxes(range=[0, top], ticksuffix="%")
+    show("Next 14 Days Occupancy", fig, "Date", "Occupancy (%)")
