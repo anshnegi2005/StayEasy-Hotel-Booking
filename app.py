@@ -17,14 +17,12 @@ columns = [
     "price_per_night", "total_amount", "status"
 ]
 
-# Har destination ke hotel mein yahi rooms hain
 rooms = {
     101: "Standard", 102: "Standard", 103: "Standard",
     201: "Deluxe", 202: "Deluxe", 203: "Deluxe",
     301: "Suite", 302: "Suite"
 }
 
-# Per night room price, destination ke hisaab se
 prices = {
     "Manali":    {"Standard": 1800, "Deluxe": 2800, "Suite": 5000},
     "Shimla":    {"Standard": 1600, "Deluxe": 2600, "Suite": 4600},
@@ -48,7 +46,6 @@ def save_csv():
 
 
 def booked_rooms(df, destination, check_in, check_out):
-    """Is destination par in dates mein booked rooms"""
     clash = df[
         (df["status"] == "Booked")
         & (df["destination"] == destination)
@@ -63,8 +60,6 @@ def occupied_count(df, day):
     return sum(len(booked_rooms(df, d, day, next_day)) for d in destinations)
 
 
-# ---------------- Design ----------------
-# Shaam ke time pahaadon ke beech hotel (hero banner ki drawing)
 windows = "".join(
     f'<rect x="{x}" y="{y}" width="16" height="22" rx="8" fill="{"#FFD58A" if (x + y) % 3 else "#2C5A60"}"/>'
     for x in range(868, 1070, 34) for y in (112, 150, 188)
@@ -295,8 +290,25 @@ if menu == "Analysis":
     show("Room Booking Timeline", fig)
 
     days = [date.today() + timedelta(days=i) for i in range(14)]
-    occupancy = [occupied_count(df, d) / total_rooms * 100 for d in days]
-    fig = px.bar(x=days, y=occupancy, labels={"x": "Date", "y": "Occupancy (%)"},
+    labels = [d.strftime("%d %b") for d in days]
+    booked = [occupied_count(df, d) for d in days]
+    occupancy = [b / total_rooms * 100 for b in booked]
+
+    fig = px.bar(x=labels, y=occupancy, text=[f"{v:.0f}%" for v in occupancy],
                  color_discrete_sequence=colors)
-    fig.update_yaxes(range=[0, 100])
+    fig.update_traces(
+        textposition="outside", cliponaxis=False,
+        customdata=booked,
+        hovertemplate=f"%{{x}}<br>Rooms: %{{customdata}}/{total_rooms}<br>Occupancy: %{{y:.1f}}%<extra></extra>"
+    )
+
+    axis_style = dict(showline=True, linewidth=2, linecolor="#142B30",
+                      ticks="outside", tickcolor="#142B30",
+                      tickfont=dict(size=13, color="#142B30"),
+                      title_font=dict(size=15, color="#142B30"),
+                      automargin=True)
+    fig.update_xaxes(title_text="Date", type="category", tickangle=-45, **axis_style)
+
+    top = min(100, max(10, max(occupancy) * 1.25))
+    fig.update_yaxes(title_text="Occupancy (%)", range=[0, top], ticksuffix="%", **axis_style)
     show("Next 14 Days Occupancy", fig)
