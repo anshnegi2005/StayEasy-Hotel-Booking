@@ -23,46 +23,54 @@ StayEasy is a hotel booking management system built using Python, Streamlit, and
 - Plotly
 - MySQL Connector
 
-## 📂 Project Structure
-
-```text
-StayEasy-Hotel-Booking/
-│
-├── app.py
-├── requirements.txt
-├── README.md
-├── .gitignore
-│
-├── database/
-│   ├── __init__.py
-│   ├── database.py
-│   └── config.py
-│
-└── data/
-    └── bookings.csv
-```
-
 ## ⚙️ Installation & Setup
 
-### 1. Clone the Repository
+### 1. Install Required Software
+
+Make sure the following software is installed:
+
+- Python
+- Git
+- Visual Studio Code
+- MySQL Server
+
+### 2. Create a Project Folder
+
+- Create a new folder on your Desktop.
+- Name it `Projects`.
+
+### 3. Open the Folder in VS Code
+
+- Open Visual Studio Code.
+- Click on **File → Open Folder**.
+- Select the `Projects` folder.
+
+### 4. Open VS Code Terminal
+
+- Click on **Terminal → New Terminal**.
+- A terminal will open at the bottom of VS Code.
+
+### 5. Clone the Repository
+
+Run this command in the VS Code terminal:
 
 ```bash
 git clone https://github.com/anshnegi2005/StayEasy-Hotel-Booking.git
 ```
 
-### 2. Navigate to the Project Directory
+### 6. Navigate to the Project Directory
 
 ```bash
 cd StayEasy-Hotel-Booking
 ```
 
-### 3. Create a Virtual Environment
+### 7. Create a Virtual Environment
 
 ```bash
 python -m venv venv
 ```
 
-### 4. Activate the Virtual Environment
+### 8. Activate the Virtual Environment
 
 **Windows:**
 
@@ -70,13 +78,13 @@ python -m venv venv
 venv\Scripts\activate
 ```
 
-### 5. Install Dependencies
+### 9. Install Dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 6. Configure MySQL Database
+### 10. Configure MySQL Database
 
 Create a `config.py` file inside the `database` folder.
 
@@ -94,7 +102,7 @@ Replace `YOUR_MYSQL_PASSWORD` with your local MySQL password.
 
 The application automatically creates the database and booking table when it connects to MySQL.
 
-### 7. Run the Application
+### 11. Run the Application
 
 ```bash
 streamlit run app.py
@@ -102,9 +110,7 @@ streamlit run app.py
 
 The application will open in your browser at:
 
-```text
 http://localhost:8501
-```
 
 ## 🏨 Available Destinations
 
